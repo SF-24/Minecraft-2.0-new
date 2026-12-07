@@ -417,13 +417,13 @@ public abstract class EntityMinecart extends Entity implements IWorldNameable
     }
 
     protected double getMaximumSpeedSquared() {
-        return getMaximumSpeed(false)*getMaximumSpeed(false);
+        return getMaximumSpeed()*getMaximumSpeed();
     }
 
     // modified from 0.4D
-    protected double getMaximumSpeed(boolean limitSpeed)
+    protected double getMaximumSpeed()
     {
-        return limitSpeed?0.4:0.8D;
+        return isGoingUpSlope?0.4:0.8D;
     }
 
     protected double getAccelerationConstant() { return 0.09D; }
@@ -441,8 +441,8 @@ public abstract class EntityMinecart extends Entity implements IWorldNameable
      */
     protected void moveDerailedMinecart()
     {
-        this.motionX = MathHelper.clamp_double(this.motionX, -this.getMaximumSpeed(false), this.getMaximumSpeed(false));
-        this.motionZ = MathHelper.clamp_double(this.motionZ, -this.getMaximumSpeed(false), this.getMaximumSpeed(false));
+        this.motionX = MathHelper.clamp_double(this.motionX, -this.getMaximumSpeed(), this.getMaximumSpeed());
+        this.motionZ = MathHelper.clamp_double(this.motionZ, -this.getMaximumSpeed(), this.getMaximumSpeed());
         /*while(this.getMaximumSpeedSquared()<this.getSpeedSquared()) {
             this.motionX *=0.95;
             this.motionZ *=0.95;
@@ -605,8 +605,8 @@ public abstract class EntityMinecart extends Entity implements IWorldNameable
 
         isGoingUpSlope = isGoingUpSlope(blockrailbase$enumraildirection);
 
-        xSpeed = MathHelper.clamp_double(xSpeed, -getMaximumSpeed(isGoingUpSlope), getMaximumSpeed(isGoingUpSlope));
-        zSpeed = MathHelper.clamp_double(zSpeed, -getMaximumSpeed(isGoingUpSlope), getMaximumSpeed(isGoingUpSlope));
+        xSpeed = MathHelper.clamp_double(xSpeed, -getMaximumSpeed(), getMaximumSpeed());
+        zSpeed = MathHelper.clamp_double(zSpeed, -getMaximumSpeed(), getMaximumSpeed());
 
 //        System.out.println(Math.sqrt(getSpeedSquared()));
 
@@ -1212,18 +1212,12 @@ public abstract class EntityMinecart extends Entity implements IWorldNameable
 
     protected boolean isGoingUpSlope(BlockRailBase.EnumRailDirection dir)
     {
-        switch (dir)
-        {
-            case ASCENDING_EAST:
-                return this.motionX > 0.0D;
-            case ASCENDING_WEST:
-                return this.motionX < 0.0D;
-            case ASCENDING_SOUTH:
-                return this.motionZ > 0.0D;
-            case ASCENDING_NORTH:
-                return this.motionZ < 0.0D;
-            default:
-                return false;
-        }
+        return switch (dir) {
+            case ASCENDING_EAST -> this.motionX > 0.0D;
+            case ASCENDING_WEST -> this.motionX < 0.0D;
+            case ASCENDING_SOUTH -> this.motionZ > 0.0D;
+            case ASCENDING_NORTH -> this.motionZ < 0.0D;
+            default -> false;
+        };
     }
 }

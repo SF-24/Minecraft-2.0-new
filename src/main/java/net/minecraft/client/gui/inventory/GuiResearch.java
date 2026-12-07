@@ -3,11 +3,7 @@ package net.minecraft.client.gui.inventory;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Container;
-import net.minecraft.inventory.ContainerEnchantment;
 import net.minecraft.inventory.ContainerResearch;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 
@@ -27,7 +23,7 @@ public class GuiResearch extends GuiContainer
         super(new ContainerResearch(playerInv, worldIn));
         this.playerInventory=playerInv;
         this.container = (ContainerResearch) this.inventorySlots;
-        this.ySize=256;
+        this.ySize=192;
     }
 
     /**
@@ -56,6 +52,7 @@ public class GuiResearch extends GuiContainer
      */
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException
     {
+        super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
     /**

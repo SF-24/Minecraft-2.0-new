@@ -10,19 +10,22 @@ public class WorldType
     /** Random biomes world type */
     public static final WorldType RANDOM_BIOMES = new WorldType(0, "randomBiomes");
 
-    /** Default world type. */
-    public static final WorldType DEFAULT = (new WorldType(6, "old_default", 1)).setVersioned();
+    /** Random biomes world type */
+    public static final WorldType SEMI_RANDOM_BIOMES = new WorldType(1, "semiRandomBiomes");
 
     /** Flat world type. */
-    public static final WorldType FLAT = new WorldType(1, "flat");
+    public static final WorldType FLAT = new WorldType(2, "flat");
 
     /** Large Biome world Type. */
-    public static final WorldType LARGE_BIOMES = new WorldType(2, "largeBiomes");
+    public static final WorldType LARGE_BIOMES = new WorldType(3, "largeBiomes");
 
     /** amplified world type */
-    public static final WorldType AMPLIFIED = (new WorldType(3, "amplified")).setNotificationData();
-    public static final WorldType CUSTOMIZED = new WorldType(4, "customized");
-    public static final WorldType DEBUG_WORLD = new WorldType(5, "debug_all_block_states");
+    public static final WorldType AMPLIFIED = (new WorldType(4, "amplified")).setNotificationData();
+    public static final WorldType CUSTOMIZED = new WorldType(5, "customized");
+    public static final WorldType DEBUG_WORLD = new WorldType(6, "debug_all_block_states");
+
+    /** Default world type. */
+    public static final WorldType DEFAULT = (new WorldType(7, "old_default", 1)).setVersioned();
 
     /** Default (1.1) world type. */
     public static final WorldType DEFAULT_1_1 = (new WorldType(8, "default_1_1", 0)).setCanBeCreated(false);
