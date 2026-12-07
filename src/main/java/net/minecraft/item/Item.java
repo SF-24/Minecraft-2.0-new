@@ -33,6 +33,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+import org.lwjgl.input.Keyboard;
 
 public class Item {
     public static final RegistryNamespaced<ResourceLocation, Item> itemRegistry = new RegistryNamespaced();
@@ -372,7 +373,8 @@ public class Item {
      * allows items to add custom lines of information to the mouseover description
      */
     public void addInformation(ItemStack stack, EntityPlayer playerIn, List<String> tooltip, boolean advanced) {
-        if(EnchantmentHelper.getMaximumEnchantmentCapacity(stack.getItem())>0) {
+        // Only show if shift is pressed or it has enchants
+        if(EnchantmentHelper.getMaximumEnchantmentCapacity(stack.getItem())>0 && (EnchantmentHelper.getUsedEnchantmentCapacity(EnchantmentHelper.getEnchantments(stack))>0 || Keyboard.isKeyDown(42))) {
             tooltip.add(EnchantmentHelper.getUsedEnchantmentCapacity(EnchantmentHelper.getEnchantments(stack))+"/"+EnchantmentHelper.getMaximumEnchantmentCapacity(stack.getItem()));
         }
     }

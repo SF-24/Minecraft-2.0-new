@@ -3,20 +3,31 @@ package net.minecraft.client.gui.inventory;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ContainerEnchantment;
 import net.minecraft.inventory.ContainerResearch;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
+
+import java.io.IOException;
 
 // Remember keyBindResearch
 public class GuiResearch extends GuiContainer
 {
+    /** The player inventory currently bound to this GuiEnchantment instance. */
+    private final InventoryPlayer playerInventory;
+    private ContainerResearch container;
 
     private static final ResourceLocation researchGuiTextures = new ResourceLocation("textures/gui/container/research.png");
 
     public GuiResearch(InventoryPlayer playerInv, World worldIn)
     {
         super(new ContainerResearch(playerInv, worldIn));
-        this.ySize=192;
+        this.playerInventory=playerInv;
+        this.container = (ContainerResearch) this.inventorySlots;
+        this.ySize=256;
     }
 
     /**
@@ -38,5 +49,26 @@ public class GuiResearch extends GuiContainer
         int i = (this.width - this.xSize) / 2;
         int j = (this.height - this.ySize) / 2;
         this.drawTexturedModalRect(i, j, 0, 0, this.xSize, this.ySize);
+    }
+
+    /**
+     * Called when the mouse is clicked. Args : mouseX, mouseY, clickedButton
+     */
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException
+    {
+    }
+
+    /**
+     * Called from the main game loop to update the screen.
+     */
+    public void updateScreen()
+    {
+        super.updateScreen();
+        this.updateDescription();
+    }
+
+    public void updateDescription()
+    {
+        // TODO:
     }
 }

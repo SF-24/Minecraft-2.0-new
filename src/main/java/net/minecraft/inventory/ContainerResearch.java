@@ -36,7 +36,7 @@ public class ContainerResearch extends Container
 
     public ContainerResearch(InventoryPlayer playerInv, World worldIn, BlockPos pos)
     {
-        this.tableInventory = new InventoryBasic("Enchant", true, 2)
+        this.tableInventory = new InventoryBasic("Research", true, 2)
         {
             public int getInventoryStackLimit()
             {
@@ -48,23 +48,6 @@ public class ContainerResearch extends Container
                 ContainerResearch.this.onCraftMatrixChanged(this);
             }
         };
-        this.rand = new Random();
-        this.enchantLevels = new int[3];
-        this.enchantmentIds = new int[] { -1, -1, -1};
-        this.worldPointer = worldIn;
-        this.position = pos;
-        this.xpSeed = playerInv.player.getXPSeed();
-        this.addSlotToContainer(new Slot(this.tableInventory, 0, 15, 47)
-        {
-            public boolean isItemValid(ItemStack stack)
-            {
-                return true;
-            }
-            public int getSlotStackLimit()
-            {
-                return 1;
-            }
-        });
         this.addSlotToContainer(new Slot(this.tableInventory, 1, 35, 47)
         {
             public boolean isItemValid(ItemStack stack)
