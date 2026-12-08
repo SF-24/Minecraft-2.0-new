@@ -884,6 +884,20 @@ public class FontRenderer implements IResourceManagerReloadListener
         }
     }
 
+    public void drawSplitStringScale(String str, int x, int y, int wrapWidth, int textColor, float scale)
+    {
+        GlStateManager.pushMatrix();
+        GlStateManager.scale(scale, scale, 1.0F);
+        this.drawSplitString(
+                str,
+                (int)(x / scale),
+                (int)(y / scale),
+                (int)(wrapWidth / scale),
+                textColor
+        );
+        GlStateManager.popMatrix();
+    }
+
     /**
      * Perform actual work of rendering a multi-line string with wordwrap and with darker drop shadow color if flag is
      * set

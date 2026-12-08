@@ -4,6 +4,8 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.ContainerResearch;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 
@@ -31,8 +33,17 @@ public class GuiResearch extends GuiContainer
      */
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY)
     {
-        this.fontRendererObj.drawString(I18n.format("container.research", new Object[0]), 28, 6, 4210752);
+        this.fontRendererObj.drawString(I18n.format("container.research", new Object[0]), 8, 6, 4210752);
         this.fontRendererObj.drawString(I18n.format("container.inventory", new Object[0]), 8, this.ySize - 96 + 2, 4210752);
+
+        ItemStack researchItem = this.container.tableInventory.getStackInSlot(0);
+        if (researchItem != null)
+        {
+            int lineCount = this.fontRendererObj.listFormattedStringToWidth(I18n.format("desc."+researchItem.getUnlocalizedName()), 119).size();
+            float scale = (lineCount > 7) ? 0.80F : 1.0F;
+            // black: 0x1E1E1E, brown: 0x3F3322
+            this.fontRendererObj.drawSplitStringScale(EnumChatFormatting.ITALIC+I18n.format("desc."+researchItem.getUnlocalizedName()), 48 /*49,42*/, 20 /*22,16*/, 119 /*114,123 -> good options: 119, 116*/, 0x1E1E1E,scale);
+        }
     }
 
     /**

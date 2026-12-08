@@ -133,7 +133,7 @@ public class ContainerResearch extends Container
 
             if (index == 0)
             {
-                if (!this.mergeItemStack(itemstack1, 2, 38, true))
+                if (!this.mergeItemStack(itemstack1, 2, 37, true))
                 {
                     return null;
                 }
