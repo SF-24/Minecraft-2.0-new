@@ -3,11 +3,15 @@ package net.minecraft.world.gen.layer;
 import net.minecraft.world.WorldType;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.gen.ChunkProviderSettings;
+import net.minecraft.world.gen.helper.ClimateDebugHelper;
+import net.minecraft.world.gen.helper.NewRandomBiomeGenHelper;
+import net.minecraft.world.gen.helper.RandomBiomeGenHelper;
 
 import static net.minecraft.world.biome.BiomeGenBase.*;
 
 public class GenLayerBiome extends GenLayer
 {
+    // 1.8.9 biome placement zones
     private BiomeGenBase[] field_151623_c = new BiomeGenBase[] {BiomeGenBase.desert, BiomeGenBase.desert, BiomeGenBase.desert, BiomeGenBase.savanna, BiomeGenBase.savanna, BiomeGenBase.plains};
     private BiomeGenBase[] field_151621_d = new BiomeGenBase[] {BiomeGenBase.forest, BiomeGenBase.roofedForest, BiomeGenBase.extremeHills, BiomeGenBase.plains, BiomeGenBase.birchForest, BiomeGenBase.swampland};
     private BiomeGenBase[] field_151622_e = new BiomeGenBase[] {BiomeGenBase.forest, BiomeGenBase.extremeHills, BiomeGenBase.taiga, BiomeGenBase.plains};
@@ -15,7 +19,6 @@ public class GenLayerBiome extends GenLayer
     private final ChunkProviderSettings chunkProviderSettings;
 
     private BiomeGenBase[] randomBiomeList;
-    private final BiomeGenBase[] oceanBiomeList = {BiomeGenBase.archipelago};
 
     WorldType worldType;
 
@@ -29,7 +32,7 @@ public class GenLayerBiome extends GenLayer
         // Deprecated world type
         if (worldType == WorldType.DEFAULT_1_1)
         {
-            this.field_151623_c = new BiomeGenBase[] {BiomeGenBase.desert, BiomeGenBase.forest, BiomeGenBase.extremeHills, BiomeGenBase.swampland, BiomeGenBase.plains, BiomeGenBase.taiga};
+            this.randomBiomeList = new BiomeGenBase[] {BiomeGenBase.desert, BiomeGenBase.forest, BiomeGenBase.extremeHills, BiomeGenBase.swampland, BiomeGenBase.plains, BiomeGenBase.taiga};
             this.chunkProviderSettings = null;
         }
         else if (worldType == WorldType.CUSTOMIZED)
@@ -48,8 +51,6 @@ public class GenLayerBiome extends GenLayer
                 BiomeGenBase.forest, BiomeGenBase.autumnalForest, BiomeGenBase.taiga, BiomeGenBase.megaTaiga, BiomeGenBase.coldTaiga, BiomeGenBase.stoneMountains,
                 BiomeGenBase.iceMountains, BiomeGenBase.icePlains, BiomeGenBase.icePlains, BiomeGenBase.icePlains
             };
-
-
 
             /*
             this.randomBiomeList = new BiomeGenBase[] {
@@ -90,28 +91,18 @@ public class GenLayerBiome extends GenLayer
                 k = k & -3841;
 
                 // random biomes world type
-                if(this.worldType==WorldType.RANDOM_BIOMES) {
+                if(this.worldType==WorldType.CLIMATE_DEBUG) {
+                    ClimateDebugHelper.genBiomes(areaWidth,aint1,i,j,k,this);
 
-                    if (oceanList[k]) {
-                        if(this.nextInt(6)==0) {
-                            aint1[j + i * areaWidth] = (this.oceanBiomeList[this.nextInt(this.oceanBiomeList.length)]).biomeID;
-                        } else {
-                            aint1[j + i * areaWidth] = k;
-                        }
-                    } else if (k == BiomeGenBase.mushroomIsland.biomeID) {
-                        aint1[j + i * areaWidth] = k;
-                    } else if (k >= 1 && k <= 4) {
-                        // a -> getIntCache? or aint1 or this.nextInt
-                        int biome = (this.randomBiomeList[this.nextInt(this.randomBiomeList.length)]).biomeID;
-                        if((biome==BiomeGenBase.autumnalForest.biomeID || biome==BiomeGenBase.birchForest.biomeID) && (this.nextInt(4)==0)) biome=BiomeGenBase.lorienForest.biomeID;
-                        if((biome== mesa.biomeID || biome== mesaPlateau.biomeID) && (this.nextInt(5)==0)) biome= mesaPlateau_F.biomeID;
-//                        if(((biome== stoneMountains.biomeID) && (this.nextInt(5)==0)) || ((biome== icePlains.biomeID) && (this.nextInt(20)==0))) biome=BiomeGenBase.frozenMesa.biomeID;
-                        aint1[j + i * areaWidth] = biome;
-                    } else {
-                        aint1[j + i * areaWidth] = BiomeGenBase.mushroomIsland.biomeID;
-                    }
+                } else if(this.worldType==WorldType.RANDOM_BIOMES) {
+
+                    RandomBiomeGenHelper.genBiomes(areaWidth,aint1,i,j,k,this);
 
                     // End of random biomes
+                } else if(this.worldType==WorldType.SEMI_RANDOM_BIOMES) {
+
+                    NewRandomBiomeGenHelper.genBiomes(areaWidth,aint1,i,j,k,this);
+
                 }  else if(this.worldType.equals(WorldType.ALPHA)) {
                     if (oceanList[k]) {
                             aint1[j + i * areaWidth] = k;

@@ -41,7 +41,7 @@ public class ContainerResearch extends Container
                 ContainerResearch.this.onCraftMatrixChanged(this);
             }
         };
-        this.addSlotToContainer(new Slot(this.tableInventory, 0, 16, 36)
+        this.addSlotToContainer(new Slot(this.tableInventory, 0, 16, 37)
         {
             public int getSlotStackLimit()
             {
@@ -177,7 +177,6 @@ public class ContainerResearch extends Container
             {
                 return null;
             }
-
             slot.onPickupFromSlot(playerIn, itemstack1);
         }
 

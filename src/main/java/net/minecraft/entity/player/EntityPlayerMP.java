@@ -1263,4 +1263,20 @@ public class EntityPlayerMP extends EntityPlayer implements ICrafting
     {
         return new CooldownTrackerServer(this);
     }
+
+    // Research gui
+    public void displayResearchGui()
+    {
+        this.getNextWindowId();
+        this.playerNetServerHandler.sendPacket(
+                new S2DPacketOpenWindow(
+                        this.currentWindowId,
+                        "minecraft:research",
+                        new ChatComponentTranslation("container.research")
+                )
+        );
+        this.openContainer = new ContainerResearch(this.inventory, this.worldObj);
+        this.openContainer.windowId = this.currentWindowId;
+        this.openContainer.onCraftGuiOpened(this);
+    }
 }

@@ -119,6 +119,7 @@ import net.minecraft.network.EnumConnectionState;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.handshake.client.C00Handshake;
 import net.minecraft.network.login.client.C00PacketLoginStart;
+import net.minecraft.network.play.client.C0BPacketEntityAction;
 import net.minecraft.network.play.client.C16PacketClientStatus;
 import net.minecraft.profiler.IPlayerUsage;
 import net.minecraft.profiler.PlayerUsageSnooper;
@@ -2107,7 +2108,11 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             // Open research gui
             while (this.gameSettings.keyBindResearch.isPressed())
             {
+                this.thePlayer.sendQueue.addToSendQueue(
+                        new C0BPacketEntityAction(this.thePlayer, C0BPacketEntityAction.Action.OPEN_RESEARCH_INVENTORY)
+                );
                 this.displayGuiScreen(new GuiResearch(this.thePlayer.inventory, this.theWorld));
+                this.thePlayer.openContainer.windowId = 0;
             }
 
             while (this.gameSettings.keyBindAttack.isPressed())

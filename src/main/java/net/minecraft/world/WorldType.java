@@ -1,7 +1,5 @@
 package net.minecraft.world;
 
-import net.minecraft.client.renderer.WorldRenderer;
-
 public class WorldType
 {
     /** List of world types. */
@@ -32,6 +30,8 @@ public class WorldType
 
     /** Default world type. */
     public static final WorldType ALPHA = (new WorldType(9, "neon", 1));
+
+    public static final WorldType CLIMATE_DEBUG = new WorldType(10, "climateDebug");
 
 
     /** ID for this world type. */

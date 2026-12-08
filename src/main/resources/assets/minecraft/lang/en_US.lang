@@ -2750,7 +2750,8 @@ item.record.creator_music_box.desc=Lena Raine - Creator (Music Box)
 achievement.portalAether=Hostile Paradise
 achievement.portalAether.desc=Build an Aether Portal by pouring water into a glowstone frame.
 
-generator.randomBiomes=Random Biomes
+generator.randomBiomes=Legacy Random Biomes
+generator.semiRandomBiomes=New Semi-Random Biomes
 generator.neon=Alpha
 
 tile.bed.bloodMoon=You cannot rest during a blood moon

@@ -141,7 +141,7 @@ public class EntityEnderman extends EntityMob
 
     public float getEyeHeight()
     {
-        return 2.55F;
+        return 0.05F;
     }
 
     /**

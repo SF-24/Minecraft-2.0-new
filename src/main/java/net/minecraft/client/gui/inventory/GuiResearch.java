@@ -14,7 +14,7 @@ public class GuiResearch extends GuiContainer
 {
     /** The player inventory currently bound to this GuiEnchantment instance. */
     private final InventoryPlayer playerInventory;
-    private ContainerResearch container;
+    private final ContainerResearch container;
 
     private static final ResourceLocation researchGuiTextures = new ResourceLocation("textures/gui/container/research.png");
 

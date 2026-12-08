@@ -1,5 +1,7 @@
 package net.minecraft.world.gen.layer;
 
+import net.minecraft.world.WorldType;
+
 public class GenLayerRemoveTooMuchOcean extends GenLayer
 {
     public GenLayerRemoveTooMuchOcean(long p_i45480_1_, GenLayer p_i45480_3_)
