@@ -1,6 +1,7 @@
 package net.minecraft.entity.boss;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.*;
@@ -17,10 +18,28 @@ import net.minecraft.world.World;
 public class EntityWildfire extends EntityMob implements IBossDisplayData {
     private static final int WATCHER_FLAGS = 16;
 
+    // Pose
+    public enum WildfirePose {
+        STANDING,
+        SHOOTING,
+        LONG_JUMPING,
+        SPIN_ATTACK,
+        DIGGING
+    }
+    public WildfirePose wildfirePose = WildfirePose.STANDING;
+
     public float eyeOffset = 0.5F;
     public float clientFireTime = 0.0F;
     public float clientExtraSpin = 0.0F;
+    public boolean discardFriction = false;
+
     private BlockPos spawnPos;
+    private final BlockPos.MutableBlockPos reusablePos = new BlockPos.MutableBlockPos();
+
+    // Attack parameters
+    public int shootCooldown = 0;
+    public int jumpCooldown = 0;
+    public int leavingWaterTimer = 0;
 
     public EntityWildfire(World worldIn) {
         super(worldIn);
@@ -30,13 +49,18 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
 
         this.isFlyingMob=true;
 
-        this.tasks.addTask(4, new EBlazeAIFireballAttack(this));
-        this.tasks.addTask(5, new EntityAIMoveTowardsRestriction(this, 1.0D));
-        this.tasks.addTask(7, new EntityAIWander(this, 1.0D));
-        this.tasks.addTask(8, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
-        this.tasks.addTask(8, new EntityAILookIdle(this));
+        EntityWildfireAI.initTasks(this);
+
+//        this.tasks.addTask(4, new EBlazeAIFireballAttack(this));
+//        this.tasks.addTask(5, new EntityAIMoveTowardsRestriction(this, 1.0D));
+//        this.tasks.addTask(7, new EntityAIWander(this, 1.0D));
+//        this.tasks.addTask(8, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
+//        this.tasks.addTask(8, new EntityAILookIdle(this));
+
+        // Target tasks
         this.targetTasks.addTask(1, new EntityAIHurtByTarget(this, true));
-        this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));    }
+        this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
+    }
 
     @Override
     protected void entityInit() {
@@ -48,12 +72,17 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
         this.dataWatcher.addObject(WATCHER_FLAGS, Byte.valueOf((byte) 16));
     }
 
+    // Get the spawn point
+    public BlockPos getSpawnPos() {
+        return this.spawnPos;
+    }
+
     @Override
     public void writeEntityToNBT(NBTTagCompound tagCompound) {
         super.writeEntityToNBT(tagCompound);
         tagCompound.setByte("EntityState", this.dataWatcher.getWatchableObjectByte(WATCHER_FLAGS));
         if (this.spawnPos == null) {
-            this.spawnPos = new BlockPos(0, 0, 0);
+            this.spawnPos = new BlockPos(this);
         }
         tagCompound.setInteger("spawnX", this.spawnPos.getX());
         tagCompound.setInteger("spawnY", this.spawnPos.getY());
@@ -149,7 +178,7 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
                 );
             }
 
-            if (this.worldObj.getTotalWorldTime() % 2L == 0L) {
+            if ((this.ticksExisted & 1) == 0L) {
                 this.worldObj.spawnParticle(
                         EnumParticleTypes.SMOKE_LARGE,
                         this.posX + (this.rand.nextDouble() - 0.5D) * this.width * 0.5D,
@@ -180,18 +209,54 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
         super.onLivingUpdate();
     }
 
+    // Entity motion parameter
+    @Override
+    public void moveEntityWithHeading(float strafe, float forward) {
+        if (this.discardFriction) {
+            this.moveEntity(this.motionX, this.motionY, this.motionZ);
+            this.motionY -= 0.08D;
+            this.motionX *= 0.98D;
+            this.motionY *= 0.98D;
+            this.motionZ *= 0.98D;
+        } else {
+            super.moveEntityWithHeading(strafe, forward);
+        }
+    }
+
     @Override
     protected void updateAITasks() {
-        // Make sensitive to water, as it's not a field in this codebasse
+        // Decrease values in cooldowns
+        if (this.shootCooldown > 0) --this.shootCooldown;
+        if (this.jumpCooldown > 0) --this.jumpCooldown;
+        if (this.leavingWaterTimer > 0) --this.leavingWaterTimer;
+
+        // Make sensitive to water, as it's not a field in 1.8.9
         if (this.isWet()) {
             this.attackEntityFrom(DamageSource.drown, 1.0F);
         }
 
+        // Health check for soul fire
+        if(!this.isSoulActive() && this.getHealth()<this.getMaxHealth()*0.3f) {
+            this.setSoulActive(true);
+            // Play a sound to indicate phase change
+            this.worldObj.playSoundAtEntity(this, "mob.wither.spawn", 1.0F, 1.5F);
+        }
+
         EntityLivingBase target = this.getAttackTarget();
-        if (target != null && this.canAttackClass(target.getClass())) {
+        // Reset the pose when the target dies or vanishes
+        if (target == null || !target.isEntityAlive()) {
+            if (this.isFireActive()) {
+                this.setFireActive(false);
+            }
+            if (this.wildfirePose != WildfirePose.STANDING) {
+                this.wildfirePose = WildfirePose.STANDING;
+            }
+        }
+        else if (this.canAttackClass(target.getClass())) {
             double selfEyeY = this.posY + (double) this.getEyeHeight();
             double targetEyeY = target.posY + (double) target.getEyeHeight();
             double d = targetEyeY - (selfEyeY + (double) this.eyeOffset);
+
 
             if (this.eyeOffset > -1.0F && d > -3.0D) {
                 // TODO: OPTIMISE
@@ -207,10 +272,11 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
                     // Horizontal pull toward target
                     double dx = target.posX - this.posX;
                     double dz = target.posZ - this.posZ;
-                    double horizDist = MathHelper.sqrt_double(dx * dx + dz * dz);
-                    if (horizDist > 1.0E-4D) {
-                        this.motionX += (dx / horizDist) * 0.03D;
-                        this.motionZ += (dz / horizDist) * 0.03D;
+                    double horizDistSq = dx * dx + dz * dz;
+                    if (horizDistSq > 1.0E-8D) {
+                        double invDist = 0.03D / MathHelper.sqrt_double(horizDistSq);
+                        this.motionX += dx * invDist;
+                        this.motionZ += dz * invDist;
                     }
                 }
             } else if (targetEyeY > selfEyeY + (double) this.eyeOffset) {
@@ -219,22 +285,34 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
             }
         }
 
-        if (this.worldObj.getTotalWorldTime() % 20L == 0L) {
-            if (this.worldObj.getBlockState(new BlockPos(this)).getBlock() == Blocks.fire) {
-                this.heal(1.0F);
+        if (this.ticksExisted % 20L == 0L) {
+            this.reusablePos.set(
+                    MathHelper.floor_double(this.posX),
+                    MathHelper.floor_double(this.posY),
+                    MathHelper.floor_double(this.posZ)
+            );
+
+            // Heal when in fire
+            if (this.worldObj.getBlockState(this.reusablePos).getBlock() == Blocks.fire) {
+                if(!this.isSoulActive()) {
+                    this.heal(1.0F);
+                }
+                else if(this.getHealth()+1.0F<this.getMaxHealth()*0.3f) {
+                    this.heal(1.0F);
+                }
             }
 
             int lastShields = this.getShieldsCount();
             int newShields = MathHelper.clamp_int((int) (5.0F * this.getHealth() / this.getMaxHealth()), 0, 4);
-            this.setShieldCount(newShields);
-
-            if (newShields < lastShields) {
-                this.worldObj.playSoundAtEntity(this, "mob.irongolem.hit", 1.0F, 1.0F);
-            } else if (newShields > lastShields) {
-                this.worldObj.playSoundAtEntity(this, "random.orb", 0.7F, 2.0F);
+            if (newShields != lastShields) {
+                this.setShieldCount(newShields);
+                if (newShields < lastShields) {
+                    this.worldObj.playSoundAtEntity(this, "mob.irongolem.hit", 1.0F, 1.0F);
+                } else {
+                    this.worldObj.playSoundAtEntity(this, "random.orb", 0.7F, 2.0F);
+                }
             }
         }
-
         super.updateAITasks();
     }
 
@@ -280,27 +358,24 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
     }
 
     public void setFireActive(boolean fireActive) {
-        byte b = this.dataWatcher.getWatchableObjectByte(WATCHER_FLAGS);
-        if (fireActive) {
-            b = (byte) (b | 1);
-        } else {
-            b = (byte) (b & ~1);
+        byte flags = this.dataWatcher.getWatchableObjectByte(WATCHER_FLAGS);
+        byte updated = fireActive ? (byte) (flags | 1) : (byte) (flags & ~1);
+        if (updated != flags) {
+            this.dataWatcher.updateObject(WATCHER_FLAGS, updated);
         }
-        this.dataWatcher.updateObject(WATCHER_FLAGS, Byte.valueOf(b));
     }
 
     public boolean isSoulActive() {
         return (this.dataWatcher.getWatchableObjectByte(WATCHER_FLAGS) & 2) != 0;
     }
 
+    // TODO: Check how this works.
     public void setSoulActive(boolean soulActive) {
-        byte b = this.dataWatcher.getWatchableObjectByte(WATCHER_FLAGS);
-        if (soulActive) {
-            b = (byte) (b | 2);
-        } else {
-            b = (byte) (b & ~2);
+        byte flags = this.dataWatcher.getWatchableObjectByte(WATCHER_FLAGS);
+        byte updated = soulActive ? (byte) (flags | 2) : (byte) (flags & ~2);
+        if (updated != flags) {
+            this.dataWatcher.updateObject(WATCHER_FLAGS, Byte.valueOf(updated));
         }
-        this.dataWatcher.updateObject(WATCHER_FLAGS, Byte.valueOf(b));
     }
 
     public int getShieldsCount() {
@@ -308,10 +383,11 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
     }
 
     public void setShieldCount(int shieldsActive) {
-        byte b = this.dataWatcher.getWatchableObjectByte(WATCHER_FLAGS);
-        b = (byte) (b & ~28);
-        b = (byte) (b | (4 * MathHelper.clamp_int(shieldsActive, 0, 4)));
-        this.dataWatcher.updateObject(WATCHER_FLAGS, Byte.valueOf(b));
+        byte flags = this.dataWatcher.getWatchableObjectByte(WATCHER_FLAGS);
+        byte updated = (byte) ((flags & ~28) | (MathHelper.clamp_int(shieldsActive, 0, 4) << 2));
+        if (updated != flags) {
+            this.dataWatcher.updateObject(WATCHER_FLAGS, Byte.valueOf(updated));
+        }
     }
 
     // OTHER STUFF:
@@ -330,6 +406,7 @@ public class EntityWildfire extends EntityMob implements IBossDisplayData {
             this.dropItem(Items.blaze_rod, 1);
         }
     }
+
 
     public void setOnFire(boolean onFire)
     {

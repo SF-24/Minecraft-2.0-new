@@ -66,11 +66,12 @@ public class RenderSnowball<T extends Entity> extends Render<T>
     {
         if(entityIn instanceof EntitySnowball) {
             // Will have more values later.
-            switch (((EntitySnowball) entityIn).getProjectileType()) {
-                case 1: return new ItemStack(Items.wind_charge, 1, 0);
-                case 10: return new ItemStack(Items.display_bubble, 1, 0);
-                default: return new ItemStack(this.renderedItem, 1, 0);
-            }
+            return switch (((EntitySnowball) entityIn).getProjectileType()) {
+                case 1 -> new ItemStack(Items.wind_charge, 1, 0);
+                case 10 -> new ItemStack(Items.display_bubble, 1, 0);
+                case 11 -> new ItemStack(Items.blaze_powder, 1, 0);
+                default -> new ItemStack(this.renderedItem, 1, 0);
+            };
         }
         return new ItemStack(this.renderedItem, 1, 0);
     }

@@ -3,6 +3,7 @@ package net.minecraft.entity.projectile;
 import net.minecraft.block.*;
 import net.minecraft.entity.*;
 import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.entity.boss.EntityWildfire;
 import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.*;
@@ -102,6 +103,7 @@ public class EntitySnowball extends EntityThrowable {
     protected void onImpact(MovingObjectPosition result) {
         switch (getProjectileType()) {
             case 0:
+                // Snowball
                 if (result.entityHit != null) {
                     int i = 0;
 
@@ -118,6 +120,7 @@ public class EntitySnowball extends EntityThrowable {
                 break;
             case 1:
                 // TODO:
+                // Wind charge
                 if (!this.worldObj.isRemote) {
                     if (result.entityHit != null && !(result.entityHit == this.getThrower())) {
                         // Do 1 damage.
@@ -135,6 +138,7 @@ public class EntitySnowball extends EntityThrowable {
 
                 break;
             case 10:
+                // Wand bubble
                 if (!this.worldObj.isRemote && result.typeOfHit == MovingObjectPosition.MovingObjectType.ENTITY && result.entityHit != this.thrower) {
                     Entity entity = result.entityHit;
 
@@ -149,6 +153,22 @@ public class EntitySnowball extends EntityThrowable {
                 } else if(!this.worldObj.isRemote && result.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
                     this.setDead();
                 }
+                break;
+            case 11:
+                // Wildfire fire bomb
+                // TODO: trigger an explosion
+                // Does not damage wildfire or blaze mobs
+                if(result.entityHit instanceof EntityWildfire || result.entityHit instanceof EntityBlaze) {
+                    return;
+                }
+
+                // If on the server
+                if(!this.worldObj.isRemote) {
+                    // Trigger a flaming explosion
+                    this.worldObj.newExplosion(result.entityHit, this.posX, result.entityHit!=null?this.posY+1:this.posY, this.posZ, 1.0F, true, false);
+                    this.setDead();
+                }
+
                 break;
         }
 
@@ -174,6 +194,10 @@ public class EntitySnowball extends EntityThrowable {
      * Return this skeleton's type.
      */
     public int getProjectileType() {
+        // 0  snowball
+        // 1  Wind charge
+        // 10 Bubble
+        // 11 Wildfire fire bomb
         return this.dataWatcher.getWatchableObjectByte(13);
     }
 
