@@ -193,14 +193,13 @@ public class EntityWildfireAI {
             if (this.chargingTicks <= 0 && this.recoveringTicks <= 0) {
                 this.recoveringTicks = MELEE_HIT_COOLDOWN_EXPIRY;
 
-                this.firePos.set(
-                        MathHelper.floor_double(this.wildfire.posX),
-                        MathHelper.floor_double(this.wildfire.posY),
-                        MathHelper.floor_double(this.wildfire.posZ)
-                );
                 // Set a fire
-                if (this.wildfire.worldObj.getBlockState(this.firePos).getBlock().isReplaceable(this.wildfire.worldObj, this.firePos)) {
-                    this.wildfire.worldObj.setBlockState(this.firePos, Blocks.fire.getDefaultState());
+                if (!this.wildfire.worldObj.isRemote) {
+                    BlockPos pos = new BlockPos(this.wildfire);
+                    Block existing = this.wildfire.worldObj.getBlockState(pos).getBlock();
+                    if (existing != Blocks.fire && existing.isReplaceable(this.wildfire.worldObj, pos)) {
+                        this.wildfire.worldObj.setBlockState(pos, Blocks.fire.getDefaultState());
+                    }
                 }
 
                 // Search for nearby entities and damage them also knocking back
