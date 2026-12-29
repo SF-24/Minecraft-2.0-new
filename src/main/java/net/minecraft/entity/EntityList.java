@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.entity.ai.EntityMinecartMobSpawner;
 import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.entity.boss.EntityWildfire;
 import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityArmorStand;
@@ -336,8 +337,10 @@ public class EntityList
         addMapping(EntityMinecartHopper.class, EntityMinecart.EnumMinecartType.HOPPER.getName(), 46);
         addMapping(EntityMinecartMobSpawner.class, EntityMinecart.EnumMinecartType.SPAWNER.getName(), 47);
         addMapping(EntityMinecartCommandBlock.class, EntityMinecart.EnumMinecartType.COMMAND_BLOCK.getName(), 40);
+
         addMapping(EntityLiving.class, "Mob", 48);
         addMapping(EntityMob.class, "Monster", 49);
+
         addMapping(EntityCreeper.class, "Creeper", 50, 894731, 0);
         addMapping(EntitySkeleton.class, "Skeleton", 51, 12698049, 4802889);
         addMapping(EntitySpider.class, "Spider", 52, 3419431, 11013646);
@@ -357,6 +360,8 @@ public class EntityList
         addMapping(EntityWitch.class, "Witch", 66, 3407872, 5349438);
         addMapping(EntityEndermite.class, "Endermite", 67, 1447446, 7237230);
         addMapping(EntityGuardian.class, "Guardian", 68, 5931634, 15826224);
+        addMapping(EntityWildfire.class, "Wildfire", 69, 16167425, 1447446);
+
         addMapping(EntityPig.class, "Pig", 90, 15771042, 14377823);
         addMapping(EntitySheep.class, "Sheep", 91, 15198183, 16758197);
         addMapping(EntityCow.class, "Cow", 92, 4470310, 10592673);

@@ -28,6 +28,7 @@ import net.minecraft.entity.EntityLeashKnot;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.ai.EntityMinecartMobSpawner;
 import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.entity.boss.EntityWildfire;
 import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityArmorStand;
@@ -151,6 +152,7 @@ public class RenderManager
         this.entityRenderMap.put(EntitySkeleton.class, new RenderSkeleton(this));
         this.entityRenderMap.put(EntityWitch.class, new RenderWitch(this));
         this.entityRenderMap.put(EntityBlaze.class, new RenderBlaze(this));
+        this.entityRenderMap.put(EntityWildfire.class, new RenderWildfire(this));
         this.entityRenderMap.put(EntityPigZombie.class, new RenderPigZombie(this));
         this.entityRenderMap.put(EntityZombie.class, new RenderZombie(this));
         this.entityRenderMap.put(EntitySlime.class, new RenderSlime(this, new ModelSlime(16), 0.25F));

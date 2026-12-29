@@ -15,7 +15,6 @@ import java.io.IOException;
 public class GuiResearch extends GuiContainer
 {
     /** The player inventory currently bound to this GuiEnchantment instance. */
-    private final InventoryPlayer playerInventory;
     private final ContainerResearch container;
 
     private static final ResourceLocation researchGuiTextures = new ResourceLocation("textures/gui/container/research.png");
@@ -23,7 +22,6 @@ public class GuiResearch extends GuiContainer
     public GuiResearch(InventoryPlayer playerInv, World worldIn)
     {
         super(new ContainerResearch(playerInv, worldIn));
-        this.playerInventory=playerInv;
         this.container = (ContainerResearch) this.inventorySlots;
         this.ySize=192;
     }

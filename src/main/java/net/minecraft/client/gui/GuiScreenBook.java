@@ -3,10 +3,11 @@ package net.minecraft.client.gui;
 import com.google.common.collect.Lists;
 import com.google.gson.JsonParseException;
 import io.netty.buffer.Unpooled;
-import java.io.IOException;
-import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.event.ClickEvent;
@@ -18,19 +19,23 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.network.play.client.C17PacketCustomPayload;
-import net.minecraft.util.ChatAllowedCharacters;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.IChatComponent;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.*;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
+
+import java.io.IOException;
+import java.util.List;
 
 public class GuiScreenBook extends GuiScreen
 {
     private static final Logger logger = LogManager.getLogger();
     private static final ResourceLocation bookGuiTextures = new ResourceLocation("textures/gui/book.png");
+
+    /** Current position of the cursor */
+    private int cursorPos = 0;
+    private int selectionEnd = 0;
+    private long lastClickTime = 0L;
 
     /** The player editing the book */
     private final EntityPlayer editingPlayer;
@@ -94,6 +99,12 @@ public class GuiScreenBook extends GuiScreen
             this.bookPages = new NBTTagList();
             this.bookPages.appendTag(new NBTTagString(""));
             this.bookTotalPages = 1;
+        }
+
+        if (this.bookPages != null && isUnsigned) {
+            String firstPage = this.pageGetCurrent();
+            this.cursorPos = firstPage.length();
+            this.selectionEnd = this.cursorPos;
         }
     }
 
@@ -242,6 +253,9 @@ public class GuiScreenBook extends GuiScreen
                         ++this.currPage;
                     }
                 }
+                // Add the cursor position onto the new page.
+                this.cursorPos = this.pageGetCurrent().length();
+                this.selectionEnd = this.cursorPos;
             }
             else if (button.id == 2)
             {
@@ -249,6 +263,9 @@ public class GuiScreenBook extends GuiScreen
                 {
                     --this.currPage;
                 }
+                // Add the cursor position onto the previous page
+                this.cursorPos = this.pageGetCurrent().length();
+                this.selectionEnd = this.cursorPos;
             }
             else if (button.id == 5 && this.bookGettingSigned)
             {
@@ -300,37 +317,229 @@ public class GuiScreenBook extends GuiScreen
      */
     private void keyTypedInBook(char typedChar, int keyCode)
     {
-        if (GuiScreen.isKeyComboCtrlV(keyCode))
-        {
-            this.pageInsertIntoCurrent(GuiScreen.getClipboardString());
-        }
-        else
-        {
+        String text = this.pageGetCurrent();
+        boolean shift = GuiScreen.isShiftKeyDown();
+        boolean ctrl = GuiScreen.isCtrlKeyDown();
+
+        if (GuiScreen.isKeyComboCtrlA(keyCode)) {
+            this.cursorPos = text.length();
+            this.selectionEnd = 0;
+        } else if (GuiScreen.isKeyComboCtrlC(keyCode)) {
+            GuiScreen.setClipboardString(this.getSelectedText());
+        } else if (GuiScreen.isKeyComboCtrlX(keyCode)) {
+            GuiScreen.setClipboardString(this.getSelectedText());
+            this.deleteSelection();
+        } else if (GuiScreen.isKeyComboCtrlV(keyCode)) {
+            this.insertTextAtCursor(GuiScreen.getClipboardString());
+        } else {
             switch (keyCode)
             {
-                case 14:
-                    String s = this.pageGetCurrent();
-
-                    if (s.length() > 0)
-                    {
-                        this.pageSetCurrent(s.substring(0, s.length() - 1));
+                case Keyboard.KEY_BACK:
+                    if (this.cursorPos != this.selectionEnd) {
+                        this.deleteSelection();
+                    } else if (this.cursorPos > 0) {
+                        int removeCount = ctrl ? this.getWordOffset(-1) : -1;
+                        this.deleteFromCursor(removeCount);
                     }
-
                     return;
 
-                case 28:
-                case 156:
-                    this.pageInsertIntoCurrent("\n");
+                case Keyboard.KEY_RETURN:
+                case Keyboard.KEY_NUMPADENTER:
+                    this.insertTextAtCursor("\n");
+                    return;
+
+                case Keyboard.KEY_DELETE:
+                    if (this.cursorPos != this.selectionEnd) {
+                        this.deleteSelection();
+                    } else if (this.cursorPos < text.length()) {
+                        int removeCount = ctrl ? this.getWordOffset(1) : 1;
+                        this.deleteFromCursor(removeCount);
+                    }
+                    return;
+
+                case Keyboard.KEY_LEFT: // 203
+                    this.moveCursorBy(ctrl ? this.getWordOffset(-1) : -1, shift);
+                    return;
+
+                case Keyboard.KEY_RIGHT: // 205
+                    this.moveCursorBy(ctrl ? this.getWordOffset(1) : 1, shift);
+                    return;
+
+                case Keyboard.KEY_UP: // 200
+                    this.moveCursorVertical(-1, shift);
+                    return;
+
+                case Keyboard.KEY_DOWN: // 208
+                    this.moveCursorVertical(1, shift);
+                    return;
+
+                case Keyboard.KEY_HOME: // 199
+                    this.setCursorPos(0, shift);
+                    return;
+
+                case Keyboard.KEY_END: // 207
+                    this.setCursorPos(text.length(), shift);
                     return;
 
                 default:
-                    if (ChatAllowedCharacters.isAllowedCharacter(typedChar))
-                    {
-                        this.pageInsertIntoCurrent(Character.toString(typedChar));
+                    if (ChatAllowedCharacters.isAllowedCharacter(typedChar)) {
+                        this.insertTextAtCursor(Character.toString(typedChar));
                     }
             }
         }
     }
+
+    /**
+     * Up-down motion of cursor
+     * */
+    private static class LineInfo {
+        final String text;
+        final int startIndex;
+        final int endIndex;
+        final int y;
+
+        LineInfo(String text, int startIndex, int endIndex, int y) {
+            this.text = text;
+            this.startIndex = startIndex;
+            this.endIndex = endIndex;
+            this.y = y;
+        }
+    }
+
+    private List<LineInfo> buildLines(String text) {
+        List<LineInfo> lines = Lists.newArrayList();
+        String[] paragraphs = text.split("\n", -1);
+        int currentIdx = 0;
+        int lineNum = 0;
+
+        for (String paragraph : paragraphs) {
+            if (paragraph.isEmpty()) {
+                lines.add(new LineInfo("", currentIdx, currentIdx, lineNum * this.fontRendererObj.FONT_HEIGHT));
+                lineNum++;
+            } else {
+                int relIdx = 0;
+                while (relIdx < paragraph.length()) {
+                    String remaining = paragraph.substring(relIdx);
+                    int charsFit = this.fontRendererObj.sizeStringToWidth(remaining, 116 /*was 114*/);
+                    if (charsFit <= 0) {
+                        charsFit = 1; // Prevent infinite loop on ultra-wide single glyph
+                    }
+                    String wLine = remaining.substring(0, charsFit);
+                    // Trim trailing space on wrapped lines so visual width stays clean, while keeping index contiguous
+                    int nextRelIdx = relIdx + charsFit;
+                    if (nextRelIdx < paragraph.length() && paragraph.charAt(nextRelIdx) == ' ') {
+                        nextRelIdx++;
+                    }
+                    lines.add(new LineInfo(wLine, currentIdx + relIdx, currentIdx + nextRelIdx, lineNum * this.fontRendererObj.FONT_HEIGHT));
+                    relIdx = nextRelIdx;
+                    lineNum++;
+                }
+            }
+            currentIdx += paragraph.length() + 1;
+        }
+        return lines;
+    }
+
+    private void moveCursorVertical(int deltaLines, boolean keepSelection) {
+        String text = this.pageGetCurrent();
+        List<LineInfo> lines = this.buildLines(text);
+        for (int i = 0; i < lines.size(); i++) {
+            LineInfo line = lines.get(i);
+            if (this.cursorPos >= line.startIndex && this.cursorPos <= line.endIndex) {
+                int targetLineIdx = Math.max(0, Math.min(lines.size() - 1, i + deltaLines));
+                if (targetLineIdx == i) return;
+
+                int xOffset = this.fontRendererObj.getStringWidth(text.substring(line.startIndex, this.cursorPos));
+                LineInfo target = lines.get(targetLineIdx);
+                String trimmed = this.fontRendererObj.trimStringToWidth(target.text, xOffset);
+                this.setCursorPos(target.startIndex + trimmed.length(), keepSelection);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Cursor management
+     * */
+    private void setCursorPos(int pos, boolean keepSelection) {
+        String text = this.pageGetCurrent();
+        this.cursorPos = Math.max(0, Math.min(pos, text.length()));
+        if (!keepSelection) {
+            this.selectionEnd = this.cursorPos;
+        }
+    }
+
+    private void moveCursorBy(int offset, boolean keepSelection) {
+        this.setCursorPos(this.cursorPos + offset, keepSelection);
+    }
+
+    private String getSelectedText() {
+        String text = this.pageGetCurrent();
+        int start = Math.clamp(text.length(), 0, Math.min(this.cursorPos, this.selectionEnd));
+        int end = Math.clamp(text.length(), 0, Math.max(this.cursorPos, this.selectionEnd));
+        return text.substring(start, end);
+    }
+
+    private void deleteSelection() {
+        if (this.cursorPos == this.selectionEnd) return;
+        String text = this.pageGetCurrent();
+        int start = Math.min(this.cursorPos, this.selectionEnd);
+        int end = Math.max(this.cursorPos, this.selectionEnd);
+        String updated = text.substring(0, start) + text.substring(end);
+        this.pageSetCurrent(updated);
+        this.setCursorPos(start, false);
+    }
+
+    private void deleteFromCursor(int count) {
+        if (count == 0) return;
+        String text = this.pageGetCurrent();
+        int start = count < 0 ? Math.max(0, this.cursorPos + count) : this.cursorPos;
+        int end = count < 0 ? this.cursorPos : Math.min(text.length(), this.cursorPos + count);
+        String updated = text.substring(0, start) + text.substring(end);
+        this.pageSetCurrent(updated);
+        this.setCursorPos(start, false);
+    }
+
+    private void insertTextAtCursor(String insert) {
+        if (insert == null || insert.isEmpty()) return;
+
+        this.deleteSelection();
+        String text = this.pageGetCurrent();
+        int safeCursor = Math.clamp(this.cursorPos, 0, text.length());
+
+        String normalized = insert.replace("\r\n", "\n").replace("\r", "\n");
+        StringBuilder stringBuilder = new StringBuilder();
+        for (char c : normalized.toCharArray()) {
+            if (c == '\n' || ChatAllowedCharacters.isAllowedCharacter(c)) {
+                stringBuilder.append(c);
+            }
+        }
+        String filtered = stringBuilder.toString();
+        if (filtered.isEmpty()) return;
+
+        String updated = text.substring(0, safeCursor) + filtered + text.substring(safeCursor);
+
+        // Enforce vanilla 1.8.9 page height & character bounds
+        int height = this.fontRendererObj.splitStringWidth(updated + "" + EnumChatFormatting.BLACK + "_", 116 /*was 118*/);
+        if (height <= 128 && updated.length() < 256) {
+            this.pageSetCurrent(updated);
+            this.setCursorPos(safeCursor + filtered.length(), false);
+        }
+    }
+
+    private int getWordOffset(int dir) {
+        String text = this.pageGetCurrent();
+        int pos = this.cursorPos;
+        if (dir < 0) {
+            while (pos > 0 && text.charAt(pos - 1) == ' ') pos--;
+            while (pos > 0 && text.charAt(pos - 1) != ' ' && text.charAt(pos - 1) != '\n') pos--;
+        } else {
+            while (pos < text.length() && text.charAt(pos) != ' ' && text.charAt(pos) != '\n') pos++;
+            while (pos < text.length() && text.charAt(pos) == ' ') pos++;
+        }
+        return pos - this.cursorPos;
+    }
+
 
     /**
      * Processes keystrokes when editing the title of a book
@@ -379,11 +588,19 @@ public class GuiScreenBook extends GuiScreen
     /**
      * Sets the text of the current page as determined by currPage
      */
-    private void pageSetCurrent(String p_146457_1_)
+    private void pageSetCurrent(String string)
     {
-        if (this.bookPages != null && this.currPage >= 0 && this.currPage < this.bookPages.tagCount())
+        if (this.bookPages == null)
         {
-            this.bookPages.set(this.currPage, new NBTTagString(p_146457_1_));
+            this.bookPages = new NBTTagList();
+        }
+        while (this.bookPages.tagCount() <= this.currPage)
+        {
+            this.bookPages.appendTag(new NBTTagString(""));
+        }
+        if (this.currPage >= 0 && this.currPage < this.bookPages.tagCount())
+        {
+            this.bookPages.set(this.currPage, new NBTTagString(string));
             this.bookIsModified = true;
         }
     }
@@ -451,66 +668,115 @@ public class GuiScreenBook extends GuiScreen
                 s5 = this.bookPages.getStringTagAt(this.currPage);
             }
 
-            if (this.bookIsUnsigned)
-            {
-                if (this.fontRendererObj.getBidiFlag())
-                {
-                    s5 = s5 + "_";
-                }
-                else if (this.updateCount / 6 % 2 == 0)
-                {
-                    s5 = s5 + "" + EnumChatFormatting.BLACK + "_";
-                }
-                else
-                {
-                    s5 = s5 + "" + EnumChatFormatting.GRAY + "_";
-                }
-            }
-            else if (this.field_175387_B != this.currPage)
-            {
-                if (ItemEditableBook.validBookTagContents(this.bookObj.getTagCompound()))
-                {
-                    try
-                    {
-                        IChatComponent ichatcomponent = IChatComponent.Serializer.jsonToComponent(s5);
-                        this.field_175386_A = ichatcomponent != null ? GuiUtilRenderComponents.splitText(ichatcomponent, 116, this.fontRendererObj, true, true) : null;
-                    }
-                    catch (JsonParseException var13)
-                    {
-                        this.field_175386_A = null;
-                    }
-                }
-                else
-                {
-                    ChatComponentText chatcomponenttext = new ChatComponentText(EnumChatFormatting.DARK_RED.toString() + "* Invalid book tag *");
-                    this.field_175386_A = Lists.newArrayList(chatcomponenttext);
-                }
-
-                this.field_175387_B = this.currPage;
-            }
-
             int j1 = this.fontRendererObj.getStringWidth(s4);
             this.fontRendererObj.drawString(s4, i - j1 + this.bookImageWidth - 44, j + 16, 0);
 
-            if (this.field_175386_A == null)
+            if (this.bookIsUnsigned)
             {
-                this.fontRendererObj.drawSplitString(s5, i + 36, j + 16 + 16, 116, 0);
+                String pageText = this.pageGetCurrent();
+                int safeCursor = Math.max(0, Math.min(this.cursorPos, pageText.length()));
+                int safeSelEnd = Math.max(0, Math.min(this.selectionEnd, pageText.length()));
+                List<LineInfo> lines = this.buildLines(pageText);
+                int baseX = i + 36;
+                int baseY = j + 16 + 16;
+
+                // Draw the wrapped lines
+                for (LineInfo line : lines)
+                {
+                    this.fontRendererObj.drawString(line.text, baseX, baseY + line.y, 0);
+                }
+
+                // Draw the cursor
+                if (this.updateCount / 6 % 2 == 0)
+                {
+                    for (LineInfo line : lines)
+                    {
+                        if (safeCursor >= line.startIndex && safeCursor <= line.endIndex)
+                        {
+                            int cursorX = baseX + this.fontRendererObj.getStringWidth(pageText.substring(line.startIndex, safeCursor));
+                            int cursorY = baseY + line.y;
+
+                            if (safeCursor < pageText.length())
+                            {
+                                Gui.drawRect(cursorX, cursorY - 1, cursorX + 1, cursorY + this.fontRendererObj.FONT_HEIGHT, 0xFF000000);
+                            }
+                            else
+                            {
+                                this.fontRendererObj.drawString("_", cursorX, cursorY, 0);
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                // Draw the selection box
+                if (safeCursor != safeSelEnd)
+                {
+                    int selStart = Math.min(safeCursor, safeSelEnd);
+                    int selEnd = Math.max(safeCursor, safeSelEnd);
+
+                    for (LineInfo line : lines)
+                    {
+                        if (selEnd > line.startIndex && selStart < line.endIndex)
+                        {
+                            int lineSelStart = Math.max(selStart, line.startIndex);
+                            int lineSelEnd = Math.min(selEnd, line.endIndex);
+
+                            int x1 = baseX + this.fontRendererObj.getStringWidth(pageText.substring(line.startIndex, lineSelStart));
+                            int x2 = baseX + this.fontRendererObj.getStringWidth(pageText.substring(line.startIndex, lineSelEnd));
+                            int y1 = baseY + line.y;
+                            int y2 = y1 + this.fontRendererObj.FONT_HEIGHT;
+
+                            this.drawSelectionBox(x1, y1, x2, y2);
+                        }
+                    }
+                }
             }
             else
             {
-                int k1 = Math.min(128 / this.fontRendererObj.FONT_HEIGHT, this.field_175386_A.size());
-
-                for (int l1 = 0; l1 < k1; ++l1)
+                if (this.field_175387_B != this.currPage)
                 {
-                    IChatComponent ichatcomponent2 = (IChatComponent)this.field_175386_A.get(l1);
-                    this.fontRendererObj.drawString(ichatcomponent2.getUnformattedText(), i + 36, j + 16 + 16 + l1 * this.fontRendererObj.FONT_HEIGHT, 0);
+                    if (ItemEditableBook.validBookTagContents(this.bookObj.getTagCompound()))
+                    {
+                        try
+                        {
+                            IChatComponent ichatcomponent = IChatComponent.Serializer.jsonToComponent(s5);
+                            this.field_175386_A = ichatcomponent != null ? GuiUtilRenderComponents.splitText(ichatcomponent, 116, this.fontRendererObj, true, true) : null;
+                        }
+                        catch (JsonParseException var13)
+                        {
+                            this.field_175386_A = null;
+                        }
+                    }
+                    else
+                    {
+                        ChatComponentText chatcomponenttext = new ChatComponentText(EnumChatFormatting.DARK_RED.toString() + "* Invalid book tag *");
+                        this.field_175386_A = Lists.newArrayList(chatcomponenttext);
+                    }
+
+                    this.field_175387_B = this.currPage;
                 }
 
-                IChatComponent ichatcomponent1 = this.func_175385_b(mouseX, mouseY);
-
-                if (ichatcomponent1 != null)
+                if (this.field_175386_A == null)
                 {
-                    this.handleComponentHover(ichatcomponent1, mouseX, mouseY);
+                    this.fontRendererObj.drawSplitString(s5, i + 36, j + 16 + 16, 116, 0);
+                }
+                else
+                {
+                    int k1 = Math.min(128 / this.fontRendererObj.FONT_HEIGHT, this.field_175386_A.size());
+
+                    for (int l1 = 0; l1 < k1; ++l1)
+                    {
+                        IChatComponent ichatcomponent2 = this.field_175386_A.get(l1);
+                        this.fontRendererObj.drawString(ichatcomponent2.getUnformattedText(), i + 36, j + 16 + 16 + l1 * this.fontRendererObj.FONT_HEIGHT, 0);
+                    }
+
+                    IChatComponent ichatcomponent1 = this.func_175385_b(mouseX, mouseY);
+
+                    if (ichatcomponent1 != null)
+                    {
+                        this.handleComponentHover(ichatcomponent1, mouseX, mouseY);
+                    }
                 }
             }
         }
@@ -519,17 +785,83 @@ public class GuiScreenBook extends GuiScreen
     }
 
     /**
+     * Draw the selection box
+     * */
+    private void drawSelectionBox(int startX, int startY, int endX, int endY) {
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer worldrenderer = tessellator.getWorldRenderer();
+        GlStateManager.color(0.0F, 0.0F, 255.0F, 255.0F);
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableColorLogic();
+        GlStateManager.colorLogicOp(5387); // GL_OR_REVERSE
+        worldrenderer.begin(7, DefaultVertexFormats.POSITION);
+        worldrenderer.pos((double)startX, (double)endY, 0.0D).endVertex();
+        worldrenderer.pos((double)endX, (double)endY, 0.0D).endVertex();
+        worldrenderer.pos((double)endX, (double)startY, 0.0D).endVertex();
+        worldrenderer.pos((double)startX, (double)startY, 0.0D).endVertex();
+        tessellator.draw();
+        GlStateManager.disableColorLogic();
+        GlStateManager.enableTexture2D();
+    }
+
+    /**
      * Called when the mouse is clicked. Args : mouseX, mouseY, clickedButton
      */
-    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException
-    {
-        if (mouseButton == 0)
-        {
-            IChatComponent ichatcomponent = this.func_175385_b(mouseX, mouseY);
+    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
+        if (mouseButton == 0) {
+            // Check the GuiButtons at the start
+            for (GuiButton button : this.buttonList) {
+                if (button.mousePressed(this.mc, mouseX, mouseY)) {
+                    super.mouseClicked(mouseX, mouseY, mouseButton);
+                    return;
+                }
+            }
 
-            if (this.handleComponentClick(ichatcomponent))
-            {
+            IChatComponent ichatcomponent = this.func_175385_b(mouseX, mouseY);
+            if (this.handleComponentClick(ichatcomponent)) {
                 return;
+            }
+
+            if (this.bookIsUnsigned && !this.bookGettingSigned) {
+                int bookLeft = (this.width - this.bookImageWidth) / 2;
+                int relX = mouseX - (bookLeft + 36);
+                int relY = mouseY - (2 + 16 + 16);
+
+                if (relX >= 0 && relX <= 114 && relY >= 0 && relY <= 122) {
+                    String text = this.pageGetCurrent();
+                    List<LineInfo> lines = this.buildLines(text);
+                    int lineIdx = Math.min(lines.size() - 1, relY / this.fontRendererObj.FONT_HEIGHT);
+
+                    if (lineIdx >= 0 && lineIdx < lines.size()) {
+                        LineInfo line = lines.get(lineIdx);
+                        String trimmed = this.fontRendererObj.trimStringToWidth(line.text, relX);
+                        int clickedPos = line.startIndex + trimmed.length();
+
+                        // Check if click was past the halfway point of the next character
+                        if (trimmed.length() < line.text.length()) {
+                            char nextChar = line.text.charAt(trimmed.length());
+                            int widthBefore = this.fontRendererObj.getStringWidth(trimmed);
+                            int charWidth = this.fontRendererObj.getCharWidth(nextChar);
+                            if (relX - widthBefore > charWidth / 2) {
+                                clickedPos++;
+                            }
+                        }
+
+                        long now = Minecraft.getSystemTime();
+                        if (now - this.lastClickTime < 250L && clickedPos == this.cursorPos) {
+                            // Double-click selects the word
+                            this.cursorPos = clickedPos;
+                            int start = clickedPos + this.getWordOffset(-1);
+                            int end = clickedPos + this.getWordOffset(1);
+                            this.selectionEnd = start;
+                            this.cursorPos = end;
+                        } else {
+                            this.setCursorPos(clickedPos, GuiScreen.isShiftKeyDown());
+                        }
+                        this.lastClickTime = now;
+                        return;
+                    }
+                }
             }
         }
 

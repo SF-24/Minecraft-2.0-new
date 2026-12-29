@@ -984,7 +984,7 @@ public class FontRenderer implements IResourceManagerReloadListener
     /**
      * Determines how many characters from the string will fit into the specified width.
      */
-    private int sizeStringToWidth(String str, int wrapWidth)
+    protected int sizeStringToWidth(String str, int wrapWidth)
     {
         int i = str.length();
         float f = 0.0F;
