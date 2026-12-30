@@ -11,6 +11,7 @@ public class CaveTypeJungle extends CaveType {
 
     @Override
     public void decorateFloor(ChunkPrimer chunkPrimer, int localChunkX, int localChunkY, int localChunkZ, boolean isCircularRoom) {
+        // TODO: Make random
         if(isCircularRoom) {
             chunkPrimer.setBlockFromId(localChunkX,localChunkY,localChunkZ, (short) 32);
         }

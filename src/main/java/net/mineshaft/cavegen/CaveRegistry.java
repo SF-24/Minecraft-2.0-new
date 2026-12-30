@@ -45,9 +45,9 @@ public class CaveRegistry {
                 case 46: // Roofed swamp
                 case 48: // Archipelago
                 case 49: // Archipelago hills
-                if(height>35 && random.nextInt(18)==0) {
-                    return jungleOvergrown;
-                }
+                return jungleOvergrown;
+//                if(height>35 && random.nextInt(18)==0) {
+//                }
 //                    return jungle;
                 default:
                     return null;

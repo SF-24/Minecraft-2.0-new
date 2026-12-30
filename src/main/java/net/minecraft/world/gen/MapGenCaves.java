@@ -4,7 +4,6 @@ package net.minecraft.world.gen;
 import com.google.common.base.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockSand;
-import net.minecraft.block.BlockSandStone;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
@@ -14,7 +13,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.ChunkPrimer;
 import net.mineshaft.cavegen.CaveRegistry;
 import net.mineshaft.cavegen.CaveType;
-import net.mineshaft.cavegen.CaveUtil;
 
 import java.util.Random;
 
